@@ -165,7 +165,7 @@ function sky(home){
     c.fillStyle=grad(0,H,...[['#070d3e','#1a2374','#4a217f'],['#140d40','#4a1d69','#912f66'],['#080937','#10215d','#0e5988']][stage]);c.fillRect(0,0,W,H);
  glow(W*.5,H*.5,W*.6,['#384eff55','#ff408433','#3c3eff55'][stage]);
  for(let j=0;j<16;j++)glow(W*(j/14-.08),H*(.68-.42*j/16+.07*sin(j*2)),W*.16,stage===1?'#fb66ff14':'#806aff18');
- 
+
  save(W*.72-t%100*.001*W,H*.32,-.37,rad/800);c.globalAlpha=.62;
  glow(0,0,215,['#ff917088','#689cff88','#fd459488'][stage]);
  oval(0,0,196,36,null,'#fff6de98',13);
