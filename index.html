@@ -7,14 +7,14 @@
 <meta name="description" content="开着星喵飞船闯过三关，收集星星，打败团子大王！支持电脑和手机触屏。">
 <meta name="theme-color" content="#060937">
 <meta property="og:title" content="星喵出击 · STAR PAWS">
-<meta property="og:image" content="https://redstone0513.github.io/star-paws-arcade/cover.png">
+<meta property="og:image" content="https://redstone0513.github.io/star-paws-arcade/cover.webp">
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
 body{margin:0;overflow:hidden;background:#060937;color:white;font-family:"PingFang SC","Microsoft YaHei",sans-serif;--u:min(1vw,1.78vh);--btn:clamp(39px,4.2vw,62px);--edge:clamp(14px,2.1vw,40px)}
 [hidden]{display:none!important}
 #world,#home,#poster,#overlay{position:absolute;inset:0;width:100%;height:100%}
-#poster{background:url(cover.png) center/100% 100% no-repeat}
+#poster{background:url(cover.webp) center/100% 100% no-repeat}
 #world{pointer-events:none}
 #pad{position:absolute;inset:0;cursor:crosshair}
 button{border:0;font:inherit;font-weight:900;color:inherit;cursor:pointer;padding:0;transition:filter .15s,transform .15s;display:flex;align-items:center;justify-content:center}
@@ -87,7 +87,7 @@ h1{font-size:clamp(30px,6vh,65px);font-style:italic;letter-spacing:.06em;margin:
 <button id="sound" class="round" aria-label="声音" title="声音"><svg><use href="#speaker"/></svg></button><button id="full" class="round" title="全屏" aria-label="全屏"><svg><use href="#expand"/></svg></button></nav>
 <script>
 'use strict';
-const $=id=>document.getElementById(id), canvas=$('world'), c=canvas.getContext('2d'), pi=Math.PI, tau=pi*2, {sin,cos,random,abs,min,max,hypot}=Math;
+const $=id=>document.getElementById(id), canvas=$('world');let c=canvas.getContext('2d'),backStage=-1;const backdrop=document.createElement('canvas'), pi=Math.PI, tau=pi*2, {sin,cos,random,abs,min,max,hypot}=Math;
 const clamp=(n,a,b)=>max(a,min(n,b)), rand=(a,b)=>a+(b-a)*random(), touch=matchMedia('(pointer:coarse)').matches;
 if(touch)$('guide').innerHTML='拖动飞船<i></i>自动射击<i></i>点按大招';
 function logo(){
@@ -132,7 +132,7 @@ function record(){$('best').textContent=String(high).padStart(6,'0')}
 record();
 function resize(){
  const w=innerWidth,h=innerHeight,oldW=W,oldH=H;
- dpr=min(2,devicePixelRatio||1);canvas.width=w*dpr; canvas.height=h*dpr;
+ backStage=-1;dpr=min(touch?1.65:2,devicePixelRatio||1,Math.sqrt(2400000/(w*h)));canvas.width=w*dpr; canvas.height=h*dpr;
  scale=min(h/800,w/700);W=w/scale;H=h/scale;
  if(hero&&oldW){
  for(const obj of [hero,...foes,...bullets,...orbs,...drops,...fx,...labels]){obj.x*=W/oldW;obj.y*=H/oldH;if(obj.base)obj.base*=H/oldH}
@@ -142,7 +142,7 @@ function resize(){
 addEventListener('resize',resize);resize();
 function path(p,col,stroke=ink,w=3){let a=new Path2D(p);c.lineJoin='round';if(col){c.fillStyle=col;c.fill(a)}if(stroke){c.lineWidth=w;c.strokeStyle=stroke;c.stroke(a)}}
 function oval(x,y,rx,ry,col,line,w=2){c.beginPath();c.ellipse(x,y,rx,ry,0,0,tau);if(col){c.fillStyle=col;c.fill()}if(line){c.strokeStyle=line;c.lineWidth=w;c.stroke()}}
-function rect(x,y,w,h,r,col,line,l=2){c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=col;c.fill();if(line){c.strokeStyle=line;c.lineWidth=l;c.stroke()}}
+function rect(x,y,w,h,r,col,line,l=2){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);c.fillStyle=col;c.fill();if(line){c.strokeStyle=line;c.lineWidth=l;c.stroke()}}
 function save(x,y,r=0,s=1){c.save();c.translate(x,y);if(r)c.rotate(r);if(s!==1)c.scale(s,s)}
 function grad(y,d,...colors){let g=c.createLinearGradient(0,y,0,y+d);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
 function glow(x,y,r,col){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
@@ -156,10 +156,26 @@ function sparkle(x,y,r,col){save(x,y,0,r);path('M0 -1Q.08 -.1 .82 0Q.08 .1 0 1Q-
 function heart(x,y,r){save(x,y,0,r/15);path('M0 14 C-32 -6 -9 -20 0 -9 C9 -20 32 -6 0 14Z',grad(-13,26,'#ff9dba','#ff3473','#d31262'),'#fff',2);oval(-7,-6,3,2,'white');c.restore()}
 function sky(home){
  if(!home){
- c.fillStyle=grad(0,H,...[['#070d3e','#1a2374','#4a217f'],['#140d40','#4a1d69','#912f66'],['#080937','#10215d','#0e5988']][stage]);c.fillRect(0,0,W,H);
+
+ const rad=min(W,H);
+ if(backStage!==stage){
+   const active=c;
+   backdrop.width=canvas.width;backdrop.height=canvas.height;
+   c=backdrop.getContext('2d');c.setTransform(dpr*scale,0,0,dpr*scale,0,0);
+    c.fillStyle=grad(0,H,...[['#070d3e','#1a2374','#4a217f'],['#140d40','#4a1d69','#912f66'],['#080937','#10215d','#0e5988']][stage]);c.fillRect(0,0,W,H);
  glow(W*.5,H*.5,W*.6,['#384eff55','#ff408433','#3c3eff55'][stage]);
  for(let j=0;j<16;j++)glow(W*(j/14-.08),H*(.68-.42*j/16+.07*sin(j*2)),W*.16,stage===1?'#fb66ff14':'#806aff18');
- const rad=min(W,H);
+ 
+ save(W*.72-t%100*.001*W,H*.32,-.37,rad/800);c.globalAlpha=.62;
+ glow(0,0,215,['#ff917088','#689cff88','#fd459488'][stage]);
+ oval(0,0,196,36,null,'#fff6de98',13);
+ oval(0,0,110,110,grad(-110,220,...[['#fff4aa','#ff9174','#bc427e','#401a75'],['#79ffe4','#38b3fe','#344adb','#471678'],['#ffbf72','#eb5588','#7e36bc','#251975']][stage]));
+ c.save();c.clip();c.rotate(.12);for(let i=0;i<9;i++)rect(-130,-105+i*23,260,3+i%3*4,3,'#ffffff15');c.restore();
+ c.beginPath();c.ellipse(0,0,196,36,0,0,pi);c.strokeStyle='#fff5caaf';c.lineWidth=14;c.stroke();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();c.restore();
+ save(W*.16,H+rad*1.02,-.2);let r=rad*1.15;oval(0,0,r,r,grad(-r,130,'#77eaff','#3150ae','#1a1660'),'#aaffffab',4);c.clip();for(let i=0;i<19;i++)oval(0,0,r-10-i*10,r-10-i*10,null,'#7be8ff22',i%3*3+1);c.restore();
+   c=active;backStage=stage;
+ }
+ c.drawImage(backdrop,0,0,W,H);
  for(let j=0;j<10;j++){
    let px=(W+210)-((j*1973+t*(21+j*6))%(W+350));
    let py=H*(j%2?.88+.09*sin(j*23):.13+.08*cos(j*4));
@@ -169,13 +185,7 @@ function sky(home){
    path('M-45 -28L-14 -19L-8 -53L30 -41L12 -6L43 29L12 49L-33 33L-18 14Z','#26266398',null);
    oval(24,-9,12,9,'#353376','#8f81da',2);oval(1,22,7,8,'#292467');c.restore()
  }
- save(W*.72-t%100*.001*W,H*.32,-.37,rad/800);c.globalAlpha=.62;
- glow(0,0,215,['#ff917088','#689cff88','#fd459488'][stage]);
- oval(0,0,196,36,null,'#fff6de98',13);
- oval(0,0,110,110,grad(-110,220,...[['#fff4aa','#ff9174','#bc427e','#401a75'],['#79ffe4','#38b3fe','#344adb','#471678'],['#ffbf72','#eb5588','#7e36bc','#251975']][stage]));
- c.save();c.clip();c.rotate(.12);for(let i=0;i<9;i++)rect(-130,-105+i*23,260,3+i%3*4,3,'#ffffff15');c.restore();
- c.beginPath();c.ellipse(0,0,196,36,0,0,pi);c.strokeStyle='#fff5caaf';c.lineWidth=14;c.stroke();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();c.restore();
- save(W*.16,H+rad*1.02,-.2);let r=rad*1.15;oval(0,0,r,r,grad(-r,130,'#77eaff','#3150ae','#1a1660'),'#aaffffab',4);c.clip();for(let i=0;i<19;i++)oval(0,0,r-10-i*10,r-10-i*10,null,'#7be8ff22',i%3*3+1);c.restore();
+
  }
  for(let [x,y,z,a] of dust){
  let px=((x*W-(home?time*(2+z*5):t*(30+z*z*200)))%W+W)%W, py=y*H;
@@ -402,7 +412,7 @@ function rainbow(){
  for(let i=0;i<20;i++)sparkle(((t*1.6+i*.27)%1)*w,cos(i*16)*80,7+sin(i+t*8)*5,'white');
  glow(0,0,140,'#ffffff');star(0,0,62,'white',t*3,gold);c.restore()
 }
-function hud(){
+let lastGauge=-1;function hud(){
  const compact=W<970, x=compact?22:36;
  rect(x-12,18,compact?200:237,81,24,'#050b40be','#6788db99');
  for(let i=0;i<5;i++){if(i>=hp)c.globalAlpha=.22;heart(x+16+i*(compact?35:42),42,15);c.globalAlpha=1}
@@ -416,7 +426,7 @@ function hud(){
  if(chain>=3&&chainT>0)text(chain+' 连击！',x,130,28,gold,'left');
  if(noticeT>0){c.globalAlpha=clamp(noticeT*3,0,1);text(notice,W/2,H*.29,min(W/16,46),gold);c.globalAlpha=1}
  if(t<6)text(touch?'拖动飞船，自动射击':'鼠标或方向键移动，自动射击',W*.31,H-57,min(24,W/34),'#fff');
- const n=Math.floor(energy);$('super').classList.toggle('ready',n>=100);$('super').style.setProperty('--energy',n+'%');
+ const n=Math.floor(energy),gauge=n+(beam>0?101:0);if(gauge===lastGauge)return;lastGauge=gauge;$('super').classList.toggle('ready',n>=100);$('super').style.setProperty('--energy',n+'%');
  $('energy').textContent=beam>0?'发射中':n>=100?(touch?'点击发射':'按空格发射'):n+'%';
 }
 function render(){
@@ -435,11 +445,11 @@ function render(){
  if(won){text('星球得救啦！',W/2,H*.45,min(W/10,79),gold);return}
  hud()
 }
-let previous=performance.now();
+let lastDraw=0,previous=performance.now();
 function frame(now){
  let dt=min(.06,(now-previous)/1000);previous=now;time+=dt;
  while(dt>0&&(mode==='play'||mode==='party')){let step=min(1/90,dt);tick(step);dt-=step}
- render();requestAnimationFrame(frame)
+ if(mode==='play'||mode==='party'||now-lastDraw>=33){render();lastDraw=now}requestAnimationFrame(frame)
 }
 $('start').onclick=start;$('pause').onclick=pause;$('again').onclick=resume;
 $('back').onclick=()=>{high=max(points,high);try{localStorage.starPawsBest=String(high)}catch{}screen('home')};
